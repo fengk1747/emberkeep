@@ -1,0 +1,2482 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>余烬守夜人 Emberkeep</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: #0a0d1a; overflow: hidden; }
+  body { font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
+  #wrap {
+    position: relative;
+    width: min(100vw, calc(100vh * 16 / 9));
+    height: min(100vh, calc(100vw * 9 / 16));
+    margin: auto;
+    top: 50%;
+    transform: translateY(-50%);
+  }
+  canvas { display: block; width: 100%; height: 100%; background: #0a1230; }
+  #hud { position: absolute; inset: 0; pointer-events: none; color: #f5e8c8; }
+  .panel {
+    background: rgba(24, 16, 8, 0.72);
+    border: 1px solid rgba(255, 190, 90, 0.35);
+    border-radius: 10px;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+  }
+  #topbar {
+    position: absolute; top: 10px; left: 10px; right: 10px;
+    display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;
+  }
+  #vitals { padding: 8px 12px; min-width: 240px; }
+  #hearts { font-size: 19px; letter-spacing: 1px; line-height: 1.1; }
+  .heart.full { color: #ff5a5a; text-shadow: 0 0 6px rgba(255, 60, 60, 0.7); }
+  .heart.empty { color: rgba(255, 255, 255, 0.28); }
+  #hunger { margin-top: 6px; display: flex; align-items: center; gap: 8px; }
+  #hungerBar { flex: 1; height: 10px; background: rgba(255, 255, 255, 0.14); border-radius: 5px; overflow: hidden; }
+  #hungerFill { height: 100%; width: 100%; background: linear-gradient(90deg, #ffb347, #ff7a2a); border-radius: 5px; transition: width 0.25s; }
+  #hungerFill.low { background: linear-gradient(90deg, #ff4040, #c81e1e); }
+  #hungerText { font-size: 12px; white-space: nowrap; }
+  #clock { padding: 8px 14px; text-align: center; min-width: 190px; }
+  #dayLabel { font-size: 19px; font-weight: 700; letter-spacing: 2px; }
+  #skyLabel { font-size: 12px; opacity: 0.85; margin-left: 6px; }
+  #timeTrack { position: relative; height: 8px; margin-top: 7px; background: rgba(255, 255, 255, 0.14); border-radius: 4px; }
+  #timeDot { position: absolute; top: -9px; left: 4%; font-size: 15px; transform: translateX(-50%); transition: left 0.3s linear; }
+  #fireGauge { padding: 8px 12px; min-width: 210px; text-align: right; }
+  #fuelBar { height: 10px; background: rgba(255, 255, 255, 0.14); border-radius: 5px; overflow: hidden; margin-top: 5px; }
+  #fuelFill { height: 100%; width: 70%; background: linear-gradient(90deg, #ff9a2a, #ffd76e); border-radius: 5px; transition: width 0.25s; }
+  #fuelFill.low { background: linear-gradient(90deg, #ff4040, #ff7a2a); }
+  #fuelText { font-size: 12px; }
+  #prompt {
+    position: absolute; left: 50%; bottom: 92px; transform: translateX(-50%);
+    padding: 6px 16px; font-size: 15px; border-radius: 8px;
+    background: rgba(24, 16, 8, 0.72); border: 1px solid rgba(255, 190, 90, 0.3);
+    opacity: 0; transition: opacity 0.2s; white-space: nowrap;
+  }
+  #prompt.show { opacity: 1; }
+  #toasts { position: absolute; left: 50%; top: 86px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .toast {
+    padding: 6px 14px; font-size: 14px; border-radius: 8px;
+    background: rgba(24, 16, 8, 0.78); border: 1px solid rgba(255, 190, 90, 0.35);
+    animation: toastIn 0.25s ease-out;
+  }
+  @keyframes toastIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+  #invBar {
+    position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%);
+    display: flex; gap: 8px;
+  }
+  .slot {
+    width: 86px; padding: 6px 4px 5px; text-align: center; border-radius: 9px;
+    background: rgba(24, 16, 8, 0.72); border: 1px solid rgba(255, 190, 90, 0.25);
+  }
+  .slot.has { border-color: rgba(255, 190, 90, 0.65); }
+  .slot.active { border-color: #ffd76e; box-shadow: 0 0 10px rgba(255, 210, 110, 0.55); }
+  .slot-icon { display: block; font-size: 20px; line-height: 1.15; }
+  .slot-name { display: block; font-size: 12px; opacity: 0.9; }
+  .slot-count { display: block; font-size: 17px; font-weight: 700; line-height: 1.1; }
+  #craftMenu {
+    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    width: 620px; padding: 18px 18px 14px; pointer-events: auto;
+    background: rgba(20, 13, 6, 0.92); border: 1px solid rgba(255, 190, 90, 0.5); border-radius: 14px;
+  }
+  #craftMenu h2 { font-size: 20px; text-align: center; letter-spacing: 3px; margin-bottom: 4px; }
+  #craftMenu p.sub { text-align: center; font-size: 13px; opacity: 0.8; margin-bottom: 12px; }
+  #craftCards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .card {
+    display: grid; grid-template-columns: 30px 44px 1fr; grid-template-rows: auto auto auto;
+    column-gap: 8px; text-align: left; padding: 10px 12px; cursor: pointer;
+    color: #f5e8c8; background: rgba(255, 190, 90, 0.10);
+    border: 1px solid rgba(255, 190, 90, 0.4); border-radius: 10px; font-family: inherit;
+  }
+  .card:hover { background: rgba(255, 190, 90, 0.22); }
+  .card.cant { opacity: 0.45; }
+  .card-key { grid-row: 1 / 4; align-self: center; font-size: 15px; font-weight: 700; color: #ffd76e;
+    border: 1px solid rgba(255, 215, 110, 0.6); border-radius: 6px; text-align: center; padding: 4px 0; }
+  .card-icon { grid-row: 1 / 4; align-self: center; font-size: 30px; }
+  .card-name { font-size: 16px; font-weight: 700; }
+  .card-desc { font-size: 12px; opacity: 0.85; }
+  .card-cost { font-size: 13px; color: #ffd76e; }
+  .hidden { display: none !important; }
+  .overlay {
+    position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; pointer-events: auto;
+    background: radial-gradient(ellipse at center, rgba(10, 8, 4, 0.42) 0%, rgba(6, 5, 12, 0.82) 100%);
+  }
+  .overlay h1 { font-size: 54px; letter-spacing: 6px; color: #ffd76e; text-shadow: 0 0 24px rgba(255, 160, 40, 0.65); }
+  .overlay h1 small { display: block; font-size: 20px; letter-spacing: 10px; color: #f5e8c8; margin-top: 6px; }
+  .overlay .story { margin: 18px 0 8px; font-size: 16px; line-height: 1.7; opacity: 0.95; max-width: 560px; }
+  .overlay .controls { font-size: 14px; line-height: 2; opacity: 0.85; margin-bottom: 22px; }
+  .overlay button {
+    font-family: inherit; font-size: 20px; font-weight: 700; letter-spacing: 2px; cursor: pointer;
+    color: #241503; background: linear-gradient(180deg, #ffd76e, #ff9a2a);
+    border: none; border-radius: 12px; padding: 13px 42px;
+    box-shadow: 0 4px 18px rgba(255, 150, 40, 0.5);
+  }
+  .overlay button:hover { filter: brightness(1.08); }
+  #deathScreen h1 { color: #ff6b6b; text-shadow: 0 0 24px rgba(255, 60, 60, 0.55); }
+  #deathStats { font-size: 17px; margin: 16px 0 22px; opacity: 0.95; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="game" width="1280" height="720"></canvas>
+  <div id="hud">
+    <div id="topbar">
+      <div id="vitals" class="panel">
+        <div id="hearts"></div>
+        <div id="hunger"><div id="hungerBar"><div id="hungerFill"></div></div><span id="hungerText">饥饿 100</span></div>
+      </div>
+      <div id="clock" class="panel">
+        <span id="dayLabel">第 1 天</span><span id="skyLabel">清晨</span>
+        <div id="timeTrack"><div id="timeDot">☀️</div></div>
+      </div>
+      <div id="fireGauge" class="panel">
+        <span>🔥 篝火</span>
+        <div id="fuelBar"><div id="fuelFill"></div></div>
+        <span id="fuelText">篝火 1 级 · 燃料 70</span>
+      </div>
+    </div>
+    <div id="toasts"></div>
+    <div id="prompt"></div>
+    <div id="invBar"></div>
+    <div id="craftMenu" class="hidden">
+      <h2>制作</h2>
+      <p class="sub">按 1–4 或点击制作 · Q 关闭</p>
+      <div id="craftCards"></div>
+    </div>
+    <div id="titleScreen" class="overlay">
+      <h1>余烬守夜人<small>EMBERKEEP</small></h1>
+      <p class="story">你是小岛上最后一堆篝火的守夜人。<br>白天砍树、敲石、摘浆果，入夜前把火烧旺、造好栅栏与陷阱；<br>夜里影狼从黑暗里围上来——火光，是唯一能挡住它们的东西。</p>
+      <p class="controls">WASD / 方向键 移动 · 按住 E 采集 · 点击攻击 · F 给篝火添柴<br>Q 制作菜单 · 1 吃浆果 · 2 吃蘑菇 · 6 放置栅栏 · P 暂停</p>
+      <button id="startButton">点燃篝火，开始守夜</button>
+    </div>
+    <div id="deathScreen" class="overlay hidden">
+      <h1>火熄了</h1>
+      <p id="deathStats"></p>
+      <button id="restartButton">再守一夜（R）</button>
+    </div>
+  </div>
+</div>
+<script>
+const __mods = {};
+__mods['random.js'] = (function () {
+// Seeded random numbers for Emberkeep: every world is built from one seed, so a
+// screenshot seed always grows the same island, the same trees and the same stones.
+
+/** A small deterministic PRNG (mulberry32). `next()` returns a float in [0, 1). */
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return {
+    next() {
+      a |= 0;
+      a = (a + 0x6d2b79f5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    },
+    /** Integer in [min, max] inclusive. */
+    int(min, max) {
+      return min + Math.floor(this.next() * (max - min + 1));
+    },
+    /** Float in [min, max). */
+    range(min, max) {
+      return min + this.next() * (max - min);
+    },
+    /** Pick one element of an array. */
+    pick(list) {
+      return list[Math.floor(this.next() * list.length)];
+    },
+  };
+}
+
+/** Turn any short string into a 32-bit seed. */
+function hashSeed(text) {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+return { mulberry32: mulberry32, hashSeed: hashSeed };
+})();
+
+__mods['world.js'] = (function () {
+// World generation for Emberkeep: one island, one campfire at its heart, and the
+// things a keeper gathers — trees, stones, berry bushes — scattered by a fixed seed.
+// Mushrooms only grow after dark, in the woods.
+
+const {mulberry32} = __mods['random.js'];
+
+const WORLD_W = 2600;
+const WORLD_H = 1800;
+const FIRE_X = 1300;
+const FIRE_Y = 900;
+
+/** Build a fresh world from a seed. Nodes carry `amount` (how much is left to take). */
+function generateWorld(seed) {
+  const rng = mulberry32(seed);
+  const placed = [];
+  const farEnough = (x, y, minGap) => {
+    if (Math.hypot(x - FIRE_X, y - FIRE_Y) < 230) return false;
+    for (const p of placed) {
+      if (Math.hypot(x - p.x, y - p.y) < minGap) return false;
+    }
+    return true;
+  };
+  const scatter = (count, minGap, make) => {
+    const out = [];
+    let guard = 0;
+    while (out.length < count && guard < count * 60) {
+      guard++;
+      const x = 120 + rng.next() * (WORLD_W - 240);
+      const y = 120 + rng.next() * (WORLD_H - 240);
+      if (!farEnough(x, y, minGap)) continue;
+      const node = make(x, y, rng);
+      placed.push(node);
+      out.push(node);
+    }
+    return out;
+  };
+
+  const trees = scatter(46, 95, (x, y, r) => ({
+    kind: 'tree', x, y, amount: 3, max: 3,
+    sway: r.next() * Math.PI * 2, size: 0.85 + r.next() * 0.45,
+  }));
+  const rocks = scatter(26, 90, (x, y, r) => ({
+    kind: 'rock', x, y, amount: 3, max: 3, size: 0.8 + r.next() * 0.5,
+  }));
+  const bushes = scatter(16, 110, (x, y, r) => ({
+    kind: 'bush', x, y, amount: 4, max: 4, size: 0.9 + r.next() * 0.35,
+  }));
+
+  return {
+    seed,
+    trees,
+    rocks,
+    bushes,
+    mushrooms: [],
+    fences: [],
+    traps: [],
+    woodpiles: [],
+  };
+}
+
+/** At nightfall, mushrooms sprout in the woods near trees. Called once per night. */
+function sproutMushrooms(world, rng) {
+  world.mushrooms = [];
+  for (let i = 0; i < 9; i++) {
+    const tree = world.trees[Math.floor(rng.next() * world.trees.length)];
+    if (!tree) break;
+    world.mushrooms.push({
+      kind: 'mushroom',
+      x: tree.x + (rng.next() - 0.5) * 170,
+      y: tree.y + (rng.next() - 0.5) * 170,
+      amount: 1, max: 1,
+      glow: rng.next() * Math.PI * 2,
+    });
+  }
+}
+
+/** All gatherable nodes in one list, for the player and the renderer. */
+function allNodes(world) {
+  return [...world.trees, ...world.rocks, ...world.bushes, ...world.mushrooms];
+}
+
+/** A node is spent when nothing is left to take from it. */
+function nodeSpent(node) {
+  return node.amount <= 0;
+}
+
+/** At dawn every spent bush and tree grows back, and the night's mushrooms rot away. */
+function regrowAtDawn(world) {
+  for (const node of [...world.trees, ...world.bushes]) node.amount = node.max;
+  world.mushrooms = [];
+}
+
+/** Is a point blocked by a solid node (tree trunk or rock)? */
+function solidAt(world, x, y, radius) {
+  for (const node of [...world.trees, ...world.rocks]) {
+    if (nodeSpent(node)) continue;
+    const hit = node.kind === 'tree' ? 22 : 26;
+    if (Math.hypot(x - node.x, y - node.y) < hit + radius) return node;
+  }
+  return null;
+}
+
+return { WORLD_W: WORLD_W, WORLD_H: WORLD_H, FIRE_X: FIRE_X, FIRE_Y: FIRE_Y, generateWorld: generateWorld, sproutMushrooms: sproutMushrooms, allNodes: allNodes, nodeSpent: nodeSpent, regrowAtDawn: regrowAtDawn, solidAt: solidAt };
+})();
+
+__mods['items.js'] = (function () {
+// Inventory for Emberkeep: six slots of things the keeper carries. Wood is the
+// pivot resource — fuel, fence and torch all spend it — so every count is visible.
+
+const SLOT_DEFS = [
+  { key: 'wood', name: '木材', icon: '🪵' },
+  { key: 'stone', name: '石头', icon: '🪨' },
+  { key: 'berry', name: '浆果', icon: '🫐' },
+  { key: 'mushroom', name: '蘑菇', icon: '🍄' },
+  { key: 'torch', name: '火把', icon: '🔦' },
+  { key: 'fence', name: '栅栏', icon: '🚧' },
+];
+
+/** An empty inventory. */
+function emptyInventory() {
+  return { wood: 0, stone: 0, berry: 0, mushroom: 0, torch: 0, fence: 0 };
+}
+
+/** Add `n` of a resource. */
+function addItem(inv, key, n = 1) {
+  inv[key] = (inv[key] ?? 0) + n;
+}
+
+/** Take `n` of a resource. Returns false when there is not enough. */
+function takeItem(inv, key, n = 1) {
+  if ((inv[key] ?? 0) < n) return false;
+  inv[key] -= n;
+  return true;
+}
+
+/** Does the inventory hold at least `n` of a resource? */
+function hasItem(inv, key, n = 1) {
+  return (inv[key] ?? 0) >= n;
+}
+
+/** Does the inventory cover every line of a cost list? */
+function canAfford(inv, cost) {
+  return cost.every(([key, n]) => hasItem(inv, key, n));
+}
+
+/** Spend every line of a cost list. Assumes canAfford was checked first. */
+function payCost(inv, cost) {
+  for (const [key, n] of cost) takeItem(inv, key, n);
+}
+
+/** A short Chinese label for a cost list, e.g. "木材×6 石头×4". */
+function costLabel(cost) {
+  const names = { wood: '木材', stone: '石头', berry: '浆果', mushroom: '蘑菇', torch: '火把', fence: '栅栏' };
+  return cost.map(([key, n]) => `${names[key] ?? key}×${n}`).join(' ');
+}
+
+return { SLOT_DEFS: SLOT_DEFS, emptyInventory: emptyInventory, addItem: addItem, takeItem: takeItem, hasItem: hasItem, canAfford: canAfford, payCost: payCost, costLabel: costLabel };
+})();
+
+__mods['fire.js'] = (function () {
+// The campfire for Emberkeep: the last fire on the island, and the only thing the
+// shadow wolves fear. Fuel burns every second; rain burns it faster; a bigger fire
+// throws a wider circle of safety and burns slower.
+
+const {FIRE_X, FIRE_Y} = __mods['world.js'];
+
+const MAX_FIRE_LEVEL = 3;
+
+/** A fresh campfire, lit, at the island's heart. */
+function createFire() {
+  return {
+    x: FIRE_X,
+    y: FIRE_Y,
+    fuel: 70,
+    maxFuel: 100,
+    level: 1,
+    flicker: 0,
+    out: false,
+  };
+}
+
+/** How wide the safe light is, in pixels. A dead fire throws no light at all. */
+function fireRadius(fire) {
+  if (fire.out || fire.fuel <= 0) return 0;
+  const levelBonus = 1 + 0.25 * (fire.level - 1);
+  return (70 + fire.fuel * 1.5) * levelBonus;
+}
+
+/** Burn fuel for one tick. Returns true the moment the fire goes out. */
+function burnFuel(fire, dt, isNight, raining) {
+  if (fire.out) return false;
+  let rate = isNight ? 1.4 : 0.8;
+  if (raining) rate *= 1.8;
+  rate *= 1 - 0.15 * (fire.level - 1);
+  fire.fuel -= rate * dt;
+  if (fire.fuel <= 0) {
+    fire.fuel = 0;
+    fire.out = true;
+    return true;
+  }
+  return false;
+}
+
+/** Feed one wood to the fire. Returns the fuel gained, or 0 when it cannot burn. */
+function feedFire(fire) {
+  if (fire.out) {
+    fire.out = false;
+    fire.fuel = 25;
+    return 25;
+  }
+  const gain = Math.min(30, fire.maxFuel - fire.fuel);
+  fire.fuel += gain;
+  return gain;
+}
+
+/** Upgrade the fire one level. Returns true when it worked. */
+function upgradeFire(fire) {
+  if (fire.level >= MAX_FIRE_LEVEL) return false;
+  fire.level += 1;
+  fire.maxFuel = 100 + 30 * (fire.level - 1);
+  fire.fuel = Math.min(fire.fuel + 20, fire.maxFuel);
+  return true;
+}
+
+/** The fire's breathing: its flames swell and shrink with the fuel it holds. */
+function fireBreath(fire, time) {
+  const base = 0.75 + 0.25 * (fire.fuel / fire.maxFuel);
+  const wobble = Math.sin(time * 5.1) * 0.06 + Math.sin(time * 9.7 + 1.3) * 0.04;
+  return base + wobble;
+}
+
+return { MAX_FIRE_LEVEL: MAX_FIRE_LEVEL, createFire: createFire, fireRadius: fireRadius, burnFuel: burnFuel, feedFire: feedFire, upgradeFire: upgradeFire, fireBreath: fireBreath };
+})();
+
+__mods['weather.js'] = (function () {
+// Weather and the day-night cycle for Emberkeep. One full day is 150 seconds:
+// 90 seconds of daylight to gather and build, 60 seconds of night when the wolves
+// come. Rain hurries the fire's burning; fog drifts; fireflies wake after dark.
+
+const {mulberry32} = __mods['random.js'];
+
+const DAY_LENGTH = 90;
+const NIGHT_LENGTH = 60;
+const CYCLE_LENGTH = DAY_LENGTH + NIGHT_LENGTH;
+
+/** Fresh weather state, starting at dawn of day one. */
+function createWeather(seed) {
+  const rng = mulberry32(seed ^ 0x9e3779b9);
+  const fog = [];
+  for (let i = 0; i < 7; i++) {
+    fog.push({
+      x: rng.next() * 2600, y: rng.next() * 1800,
+      r: 180 + rng.next() * 260, speed: 6 + rng.next() * 14,
+      drift: rng.next() * Math.PI * 2,
+    });
+  }
+  const fireflies = [];
+  for (let i = 0; i < 42; i++) {
+    fireflies.push({
+      x: rng.next() * 2600, y: rng.next() * 1800,
+      phase: rng.next() * Math.PI * 2, speed: 0.4 + rng.next() * 0.9,
+    });
+  }
+  return {
+    cycleTime: 0,
+    rain: 0,
+    rainTimer: 26 + rng.next() * 20,
+    rainDuration: 0,
+    fog,
+    fireflies,
+    drops: [],
+  };
+}
+
+/** Is it night right now? */
+function isNight(weather) {
+  return weather.cycleTime >= DAY_LENGTH;
+}
+
+/** Seconds into the current phase (day or night). */
+function phaseTime(weather) {
+  return isNight(weather) ? weather.cycleTime - DAY_LENGTH : weather.cycleTime;
+}
+
+/** How dark the world is, 0 for noon light, 1 for the black of midnight. */
+function darknessOf(weather) {
+  if (!isNight(weather)) {
+    const h = Math.sin((Math.PI * weather.cycleTime) / DAY_LENGTH);
+    return 0.34 - 0.29 * h;
+  }
+  const h = Math.sin((Math.PI * phaseTime(weather)) / NIGHT_LENGTH);
+  return 0.55 + 0.33 * h;
+}
+
+/** Where the sun hangs in the sky, as a fraction across the screen (0..1). */
+function sunPosition(weather) {
+  const f = weather.cycleTime / DAY_LENGTH;
+  return { x: 0.08 + f * 0.84, y: 0.62 - Math.sin(Math.PI * f) * 0.42 };
+}
+
+/** Where the moon hangs in the sky, as a fraction across the screen (0..1). */
+function moonPosition(weather) {
+  const f = phaseTime(weather) / NIGHT_LENGTH;
+  return { x: 0.08 + f * 0.84, y: 0.6 - Math.sin(Math.PI * f) * 0.4 };
+}
+
+/**
+ * Advance the cycle. Returns 'dawn' when a new day breaks, 'dusk' when night falls,
+ * 'rain-start' / 'rain-stop' at the edges of a shower, or null.
+ */
+function updateWeather(weather, dt, view) {
+  let event = null;
+  const wasNight = isNight(weather);
+  weather.cycleTime += dt;
+  if (weather.cycleTime >= CYCLE_LENGTH) {
+    weather.cycleTime -= CYCLE_LENGTH;
+    event = 'dawn';
+  } else if (!wasNight && isNight(weather)) {
+    event = 'dusk';
+  }
+
+  for (const blob of weather.fog) {
+    blob.x += Math.cos(blob.drift) * blob.speed * dt;
+    blob.y += Math.sin(blob.drift) * blob.speed * dt * 0.4;
+    if (blob.x < -320) blob.x += 2600 + 640;
+    if (blob.x > 2920) blob.x -= 2600 + 640;
+    if (blob.y < -320) blob.y += 1800 + 640;
+    if (blob.y > 2120) blob.y -= 1800 + 640;
+  }
+  for (const fly of weather.fireflies) {
+    fly.phase += dt * fly.speed;
+    fly.x += Math.cos(fly.phase * 0.7) * 12 * dt;
+    fly.y += Math.sin(fly.phase * 0.9) * 9 * dt;
+  }
+
+  weather.rainTimer -= dt;
+  if (weather.rain <= 0 && weather.rainTimer <= 0) {
+    weather.rain = 0.55 + Math.random() * 0.45;
+    weather.rainDuration = 8 + Math.random() * 7;
+    event = 'rain-start';
+  } else if (weather.rain > 0) {
+    weather.rainDuration -= dt;
+    if (weather.rainDuration <= 0) {
+      weather.rain = 0;
+      weather.rainTimer = 30 + Math.random() * 30;
+      event = 'rain-stop';
+    }
+  }
+
+  if (weather.rain > 0 && view) {
+    while (weather.drops.length < 90) {
+      weather.drops.push({
+        x: view.x + Math.random() * (view.w + 80) - 40,
+        y: view.y - 20 - Math.random() * 60,
+        speed: 620 + Math.random() * 260,
+      });
+    }
+  }
+  for (const drop of weather.drops) {
+    drop.y += drop.speed * dt;
+    drop.x -= drop.speed * 0.18 * dt;
+  }
+  weather.drops = weather.drops.filter((d) => d.y < view.y + view.h + 30);
+  return event;
+}
+
+/** A short Chinese line for the current sky, shown under the clock. */
+function skyLabel(weather) {
+  if (weather.rain > 0) return isNight(weather) ? '雨夜' : '小雨';
+  if (!isNight(weather)) {
+    if (weather.cycleTime < 12) return '清晨';
+    if (weather.cycleTime > DAY_LENGTH - 14) return '黄昏';
+    return '白天';
+  }
+  if (phaseTime(weather) < 8) return '入夜';
+  if (phaseTime(weather) > NIGHT_LENGTH - 10) return '黎明前';
+  return '深夜';
+}
+
+return { DAY_LENGTH: DAY_LENGTH, NIGHT_LENGTH: NIGHT_LENGTH, CYCLE_LENGTH: CYCLE_LENGTH, createWeather: createWeather, isNight: isNight, phaseTime: phaseTime, darknessOf: darknessOf, sunPosition: sunPosition, moonPosition: moonPosition, updateWeather: updateWeather, skyLabel: skyLabel };
+})();
+
+__mods['player.js'] = (function () {
+// The keeper for Emberkeep: walking, gathering, fighting back and eating. The
+// keeper is slow on purpose — every trip away from the fire is a decision.
+
+const {allNodes, nodeSpent, solidAt, WORLD_W, WORLD_H} = __mods['world.js'];
+const {addItem, takeItem} = __mods['items.js'];
+const {feedFire} = __mods['fire.js'];
+
+const PLAYER_SPEED = 195;
+const GATHER_RANGE = 78;
+const GATHER_TIME = 0.5;
+const ATTACK_RANGE = 96;
+const ATTACK_ARC = 1.15;
+
+/** A fresh keeper, standing by the fire. */
+function createPlayer(x, y) {
+  return {
+    x, y,
+    vx: 0, vy: 0,
+    dir: -Math.PI / 2,
+    hp: 10, maxHp: 10,
+    hunger: 100,
+    walkPhase: 0,
+    moving: false,
+    gather: null,
+    attackTimer: 0,
+    attackCooldown: 0,
+    hurtTimer: 0,
+    starveTimer: 0,
+    torchLit: false,
+  };
+}
+
+/** Move the keeper with the held keys, pushing out of trees, rocks and the shore. */
+function updatePlayer(player, keys, dt, world) {
+  let ax = 0;
+  let ay = 0;
+  if (keys.has('KeyA') || keys.has('ArrowLeft')) ax -= 1;
+  if (keys.has('KeyD') || keys.has('ArrowRight')) ax += 1;
+  if (keys.has('KeyW') || keys.has('ArrowUp')) ay -= 1;
+  if (keys.has('KeyS') || keys.has('ArrowDown')) ay += 1;
+  const len = Math.hypot(ax, ay);
+  player.moving = len > 0;
+  if (len > 0) {
+    ax /= len;
+    ay /= len;
+    player.dir = Math.atan2(ay, ax);
+    player.walkPhase += dt * 9;
+  }
+  const speed = PLAYER_SPEED * (player.gather ? 0.25 : 1);
+  player.vx = ax * speed;
+  player.vy = ay * speed;
+  player.x += player.vx * dt;
+  player.y += player.vy * dt;
+
+  const blocker = solidAt(world, player.x, player.y, 16);
+  if (blocker) {
+    const dx = player.x - blocker.x;
+    const dy = player.y - blocker.y;
+    const d = Math.hypot(dx, dy) || 1;
+    const push = (blocker.kind === 'tree' ? 22 : 26) + 16 - d;
+    player.x += (dx / d) * push;
+    player.y += (dy / d) * push;
+  }
+  player.x = Math.max(56, Math.min(WORLD_W - 56, player.x));
+  player.y = Math.max(56, Math.min(WORLD_H - 56, player.y));
+
+  if (player.attackTimer > 0) player.attackTimer -= dt;
+  if (player.attackCooldown > 0) player.attackCooldown -= dt;
+  if (player.hurtTimer > 0) player.hurtTimer -= dt;
+}
+
+/** The nearest gatherable node inside reach, or null. */
+function nearestNode(player, world) {
+  let best = null;
+  let bestDist = GATHER_RANGE;
+  for (const node of allNodes(world)) {
+    if (nodeSpent(node)) continue;
+    const d = Math.hypot(node.x - player.x, node.y - player.y);
+    if (d < bestDist) {
+      bestDist = d;
+      best = node;
+    }
+  }
+  return best;
+}
+
+/** What one take from a node yields. */
+function nodeYield(node) {
+  if (node.kind === 'tree') return { key: 'wood', label: '木材', n: 1 };
+  if (node.kind === 'rock') return { key: 'stone', label: '石头', n: 1 };
+  if (node.kind === 'bush') return { key: 'berry', label: '浆果', n: 1 };
+  return { key: 'mushroom', label: '蘑菇', n: 1 };
+}
+
+/**
+ * Hold-to-gather: call every tick while the gather key or mouse is held near a node.
+ * Returns a float text when a take completes, or null.
+ */
+function updateGather(player, world, inv, holding, dt, addFloat) {
+  const node = nearestNode(player, world);
+  if (!holding || !node) {
+    player.gather = null;
+    return null;
+  }
+  if (!player.gather || player.gather.node !== node) {
+    player.gather = { node, t: 0 };
+  }
+  player.gather.t += dt;
+  if (player.gather.t < GATHER_TIME) return null;
+  player.gather = null;
+  node.amount -= 1;
+  const got = nodeYield(node);
+  addItem(inv, got.key, got.n);
+  addFloat(node.x, node.y - 26, `+1 ${got.label}`, '#ffd27a');
+  return got;
+}
+
+/** Swing at the wolves in front of the keeper. Returns how many were hit. */
+function attackWolves(player, wolves, addFloat) {
+  if (player.attackCooldown > 0) return 0;
+  player.attackCooldown = 0.42;
+  player.attackTimer = 0.18;
+  let hits = 0;
+  for (const wolf of wolves) {
+    const d = Math.hypot(wolf.x - player.x, wolf.y - player.y);
+    if (d > ATTACK_RANGE) continue;
+    const ang = Math.atan2(wolf.y - player.y, wolf.x - player.x);
+    let diff = Math.abs(ang - player.dir);
+    if (diff > Math.PI) diff = Math.PI * 2 - diff;
+    if (diff > ATTACK_ARC) continue;
+    wolf.hp -= 1;
+    wolf.flash = 0.14;
+    const kx = (wolf.x - player.x) / (d || 1);
+    const ky = (wolf.y - player.y) / (d || 1);
+    wolf.x += kx * 46;
+    wolf.y += ky * 46;
+    wolf.stagger = 0.35;
+    hits++;
+    addFloat(wolf.x, wolf.y - 30, '命中', '#ffffff');
+    if (wolf.hp <= 0) {
+      wolf.dead = true;
+      addFloat(wolf.x, wolf.y - 52, '驱散了影狼', '#9fd8ff');
+    }
+  }
+  return hits;
+}
+
+/** Eat a berry: +25 hunger. Returns false with nothing to eat. */
+function eatBerry(player, inv) {
+  if (!takeItem(inv, 'berry', 1)) return false;
+  player.hunger = Math.min(100, player.hunger + 25);
+  return true;
+}
+
+/** Eat a mushroom: +1 heart and +10 hunger. Returns false with nothing to eat. */
+function eatMushroom(player, inv) {
+  if (!takeItem(inv, 'mushroom', 1)) return false;
+  player.hp = Math.min(player.maxHp, player.hp + 1);
+  player.hunger = Math.min(100, player.hunger + 10);
+  return true;
+}
+
+/** Feed one wood to the campfire. Returns the fuel gained, or 0. */
+function feedCampfire(player, fire, inv) {
+  if (!takeItem(inv, 'wood', 1)) return 0;
+  return feedFire(fire);
+}
+
+/** Hunger drains; an empty belly eats the keeper's health. Returns true on a starve tick. */
+function updateHunger(player, dt) {
+  player.hunger -= dt * 0.42;
+  if (player.hunger > 0) {
+    player.starveTimer = 0;
+    return false;
+  }
+  player.hunger = 0;
+  player.starveTimer += dt;
+  if (player.starveTimer >= 5) {
+    player.starveTimer = 0;
+    hurtPlayer(player, 1);
+    return true;
+  }
+  return false;
+}
+
+/** Lose hearts to a bite or to starvation. */
+function hurtPlayer(player, n) {
+  player.hp = Math.max(0, player.hp - n);
+  player.hurtTimer = 0.45;
+}
+
+return { PLAYER_SPEED: PLAYER_SPEED, GATHER_RANGE: GATHER_RANGE, GATHER_TIME: GATHER_TIME, ATTACK_RANGE: ATTACK_RANGE, ATTACK_ARC: ATTACK_ARC, createPlayer: createPlayer, updatePlayer: updatePlayer, nearestNode: nearestNode, nodeYield: nodeYield, updateGather: updateGather, attackWolves: attackWolves, eatBerry: eatBerry, eatMushroom: eatMushroom, feedCampfire: feedCampfire, updateHunger: updateHunger, hurtPlayer: hurtPlayer };
+})();
+
+__mods['wolves.js'] = (function () {
+// The shadow wolves for Emberkeep: black shapes with lit eyes that circle the
+// firelight and only dare to lunge when the light is weak or the keeper strays out
+// of it. A fence stops one lunge; a trap roots one wolf where it stands.
+
+const {fireRadius} = __mods['fire.js'];
+const {hurtPlayer} = __mods['player.js'];
+
+/** One wolf. `alpha` is the big pack leader that only hunts from the third night. */
+function makeWolf(x, y, alpha = false) {
+  return {
+    x, y,
+    hp: alpha ? 6 : 3,
+    alpha,
+    angle: Math.atan2(y - 900, x - 1300),
+    radius: 0,
+    state: 'stalk',
+    stateT: 0,
+    biteCooldown: 0,
+    trapped: 0,
+    stagger: 0,
+    flash: 0,
+    speed: alpha ? 132 : 96,
+    dead: false,
+    howled: false,
+  };
+}
+
+/** How many wolves hunt on a given night, and whether the alpha joins them. */
+function wolvesForNight(day) {
+  const count = Math.min(3 + (day - 1), 5);
+  const alpha = day >= 3;
+  return { count, alpha };
+}
+
+/** Spawn the night's pack at the dark edge of the island. */
+function spawnNightWolves(state) {
+  const { count, alpha } = wolvesForNight(state.day);
+  const wolves = [];
+  for (let i = 0; i < count; i++) {
+    const ang = (i / count) * Math.PI * 2 + Math.random() * 0.8;
+    const r = 560 + Math.random() * 160;
+    const wolf = makeWolf(
+      state.fire.x + Math.cos(ang) * r,
+      state.fire.y + Math.sin(ang) * r,
+      alpha && i === 0,
+    );
+    wolf.angle = ang;
+    wolves.push(wolf);
+  }
+  state.wolves = wolves;
+}
+
+/** One wolf's step: circle the light, lunge at weakness, bite, retreat. */
+function updateWolves(state, dt, addFloat) {
+  const { fire, player, world } = state;
+  const light = fireRadius(fire);
+  const safeEdge = light + 42;
+  const keeperOut = Math.hypot(player.x - fire.x, player.y - fire.y) > safeEdge + 50;
+
+  for (const wolf of state.wolves) {
+    if (wolf.dead) continue;
+    if (wolf.flash > 0) wolf.flash -= dt;
+    if (wolf.stagger > 0) {
+      wolf.stagger -= dt;
+      continue;
+    }
+    if (wolf.biteCooldown > 0) wolf.biteCooldown -= dt;
+    if (wolf.trapped > 0) {
+      wolf.trapped -= dt;
+      continue;
+    }
+
+    const distFire = Math.hypot(wolf.x - fire.x, wolf.y - fire.y);
+    const distKeeper = Math.hypot(wolf.x - player.x, wolf.y - player.y);
+
+    // A trap underfoot roots the wolf.
+    for (const trap of world.traps) {
+      if (trap.armed && Math.hypot(wolf.x - trap.x, wolf.y - trap.y) < 48) {
+        trap.armed = false;
+        trap.cooldown = 8;
+        wolf.trapped = 5;
+        wolf.state = 'trapped';
+        addFloat(wolf.x, wolf.y - 34, '陷阱困住了影狼', '#c9f7b2');
+        break;
+      }
+    }
+    if (wolf.trapped > 0) continue;
+
+    if (wolf.state === 'stalk') {
+      wolf.stateT += dt;
+      const orbit = Math.max(safeEdge, distFire);
+      const target = orbit;
+      const angSpeed = 0.24 + (wolf.alpha ? 0.1 : 0);
+      wolf.angle += angSpeed * dt * (wolf.alpha ? -1 : 1);
+      const wantX = fire.x + Math.cos(wolf.angle) * target;
+      const wantY = fire.y + Math.sin(wolf.angle) * target;
+      const dx = wantX - wolf.x;
+      const dy = wantY - wolf.y;
+      const d = Math.hypot(dx, dy) || 1;
+      const step = Math.min(d, wolf.speed * dt);
+      wolf.x += (dx / d) * step;
+      wolf.y += (dy / d) * step;
+
+      const weakLight = light < 130 || fire.out;
+      if ((weakLight || keeperOut) && distKeeper < 420 && wolf.stateT > 1.2) {
+        wolf.state = 'lunge';
+        wolf.stateT = 0;
+      }
+    } else if (wolf.state === 'lunge') {
+      wolf.stateT += dt;
+      const dx = player.x - wolf.x;
+      const dy = player.y - wolf.y;
+      const d = Math.hypot(dx, dy) || 1;
+      const lungeSpeed = wolf.speed * 2.1;
+      wolf.x += (dx / d) * lungeSpeed * dt;
+      wolf.y += (dy / d) * lungeSpeed * dt;
+
+      // A fence in the way takes the hit instead of the keeper.
+      for (const fence of world.fences) {
+        if (fence.broken) continue;
+        if (Math.hypot(wolf.x - fence.x, wolf.y - fence.y) < 46) {
+          fence.broken = true;
+          wolf.x -= (dx / d) * 90;
+          wolf.y -= (dy / d) * 90;
+          wolf.state = 'stalk';
+          wolf.stateT = 0;
+          wolf.biteCooldown = 1.6;
+          addFloat(fence.x, fence.y - 30, '栅栏挡住了影狼', '#ffd27a');
+          break;
+        }
+      }
+      if (wolf.state !== 'lunge') continue;
+
+      if (d < 34 && wolf.biteCooldown <= 0) {
+        hurtPlayer(player, 1);
+        wolf.biteCooldown = 1.4;
+        wolf.state = 'retreat';
+        wolf.stateT = 0;
+        addFloat(player.x, player.y - 44, '-1 ❤', '#ff6b6b');
+      } else if (wolf.stateT > 2.6 || d > 520) {
+        wolf.state = 'stalk';
+        wolf.stateT = 0;
+      }
+    } else if (wolf.state === 'retreat') {
+      wolf.stateT += dt;
+      const dx = wolf.x - fire.x;
+      const dy = wolf.y - fire.y;
+      const d = Math.hypot(dx, dy) || 1;
+      wolf.x += (dx / d) * wolf.speed * 1.4 * dt;
+      wolf.y += (dy / d) * wolf.speed * 1.4 * dt;
+      if (wolf.stateT > 1.4 || d > safeEdge + 60) {
+        wolf.state = 'stalk';
+        wolf.stateT = 0;
+      }
+    }
+  }
+
+  state.wolves = state.wolves.filter((w) => !w.dead);
+}
+
+/** At dawn the pack melts back into the woods. */
+function clearWolves(state) {
+  state.wolves = [];
+}
+
+/** The nearest live wolf to a point, inside a range, or null. */
+function nearestWolf(wolves, x, y, range) {
+  let best = null;
+  let bestD = range;
+  for (const wolf of wolves) {
+    if (wolf.dead) continue;
+    const d = Math.hypot(wolf.x - x, wolf.y - y);
+    if (d < bestD) {
+      bestD = d;
+      best = wolf;
+    }
+  }
+  return best;
+}
+
+return { makeWolf: makeWolf, wolvesForNight: wolvesForNight, spawnNightWolves: spawnNightWolves, updateWolves: updateWolves, clearWolves: clearWolves, nearestWolf: nearestWolf };
+})();
+
+__mods['craft.js'] = (function () {
+// Crafting for Emberkeep: four recipes that turn a day's gathering into a night's
+// survival. The fire upgrade and the torch are instant; the fence and the trap are
+// placed by hand, in the light, before dark.
+
+const {canAfford, payCost, costLabel} = __mods['items.js'];
+const {upgradeFire} = __mods['fire.js'];
+
+const RECIPES = [
+  {
+    id: 'upgrade',
+    name: '篝火升级',
+    desc: '火光更大，烧得更久',
+    icon: '🔥',
+    cost: [['wood', 6], ['stone', 4]],
+    key: '1',
+  },
+  {
+    id: 'torch',
+    name: '火把',
+    desc: '夜里随身一圈小光',
+    icon: '🔦',
+    cost: [['wood', 2]],
+    key: '2',
+  },
+  {
+    id: 'fence',
+    name: '木栅栏',
+    desc: '挡住影狼的一次扑咬',
+    icon: '🚧',
+    cost: [['wood', 4]],
+    key: '3',
+  },
+  {
+    id: 'trap',
+    name: '陷阱',
+    desc: '狼踩中定身 5 秒',
+    icon: '🪤',
+    cost: [['wood', 2], ['stone', 2]],
+    key: '4',
+  },
+];
+
+/** The recipe list with live affordability and cost labels, for the menu. */
+function recipeView(inv, fire) {
+  return RECIPES.map((r) => {
+    const maxed = r.id === 'upgrade' && fire.level >= 3;
+    return {
+      ...r,
+      costText: costLabel(r.cost),
+      afford: !maxed && canAfford(inv, r.cost),
+      maxed,
+    };
+  });
+}
+
+/**
+ * Craft one recipe. Returns a message for the toast line, or null when it cannot
+ * be made. Fences go into the pack; traps go straight to the hand for placing.
+ */
+function craftRecipe(state, id) {
+  const recipe = RECIPES.find((r) => r.id === id);
+  if (!recipe) return null;
+  if (id === 'upgrade') {
+    if (state.fire.level >= 3) return '篝火已升到顶级';
+    const near = Math.hypot(state.player.x - state.fire.x, state.player.y - state.fire.y) < 170;
+    if (!near) return '要站在篝火旁才能升级';
+    if (!canAfford(state.inv, recipe.cost)) return '材料不够';
+    payCost(state.inv, recipe.cost);
+    upgradeFire(state.fire);
+    return `篝火升到 ${state.fire.level} 级，火光更亮了`;
+  }
+  if (id === 'torch') {
+    if (!canAfford(state.inv, recipe.cost)) return '材料不够';
+    payCost(state.inv, recipe.cost);
+    state.inv.torch += 1;
+    return '做好了一个火把';
+  }
+  if (id === 'fence') {
+    if (!canAfford(state.inv, recipe.cost)) return '材料不够';
+    payCost(state.inv, recipe.cost);
+    state.inv.fence += 1;
+    return '做好了一段木栅栏，按 6 拿出来放置';
+  }
+  if (id === 'trap') {
+    if (!canAfford(state.inv, recipe.cost)) return '材料不够';
+    payCost(state.inv, recipe.cost);
+    state.placing = 'trap';
+    state.craftOpen = false;
+    return '拿着陷阱，点击地面放置';
+  }
+  return null;
+}
+
+/** Begin placing a fence from the pack. Returns false with none to place. */
+function startPlacingFence(state) {
+  if (state.inv.fence <= 0) return false;
+  state.placing = 'fence';
+  state.craftOpen = false;
+  return true;
+}
+
+/** Drop the held fence or trap at a world point. Returns a toast message or null. */
+function placeHeld(state, wx, wy) {
+  if (state.placing === 'fence') {
+    if (state.inv.fence <= 0) {
+      state.placing = null;
+      return null;
+    }
+    state.inv.fence -= 1;
+    state.world.fences.push({ x: wx, y: wy, broken: false });
+    if (state.inv.fence <= 0) state.placing = null;
+    return '木栅栏立好了';
+  }
+  if (state.placing === 'trap') {
+    state.world.traps.push({ x: wx, y: wy, armed: true, cooldown: 0 });
+    state.placing = null;
+    return '陷阱埋好了';
+  }
+  return null;
+}
+
+/** Cancel whatever the keeper is holding. */
+function cancelPlacing(state) {
+  state.placing = null;
+}
+
+return { RECIPES: RECIPES, recipeView: recipeView, craftRecipe: craftRecipe, startPlacingFence: startPlacingFence, placeHeld: placeHeld, cancelPlacing: cancelPlacing };
+})();
+
+__mods['input.js'] = (function () {
+// Input for Emberkeep: keyboard and mouse, tracked once and read by the loop.
+// The game never reads the DOM's key state twice in one tick.
+
+/** Track keys and mouse for a canvas. Returns the live input state. */
+function createInput(canvas) {
+  const input = {
+    keys: new Set(),
+    mouse: { x: 0, y: 0, down: false, clicked: false, clickX: 0, clickY: 0 },
+    pressed: new Set(),
+  };
+
+  window.addEventListener('keydown', (e) => {
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
+      e.preventDefault();
+    }
+    if (!e.repeat) {
+      input.keys.add(e.code);
+      input.pressed.add(e.code);
+    }
+  });
+  window.addEventListener('keyup', (e) => {
+    input.keys.delete(e.code);
+  });
+  window.addEventListener('blur', () => {
+    input.keys.clear();
+  });
+
+  const toCanvas = (e) => {
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: ((e.clientX - rect.left) / rect.width) * canvas.width,
+      y: ((e.clientY - rect.top) / rect.height) * canvas.height,
+    };
+  };
+  canvas.addEventListener('mousemove', (e) => {
+    const p = toCanvas(e);
+    input.mouse.x = p.x;
+    input.mouse.y = p.y;
+  });
+  canvas.addEventListener('mousedown', (e) => {
+    const p = toCanvas(e);
+    input.mouse.x = p.x;
+    input.mouse.y = p.y;
+    input.mouse.down = true;
+    input.mouse.clicked = true;
+    input.mouse.clickX = p.x;
+    input.mouse.clickY = p.y;
+  });
+  window.addEventListener('mouseup', () => {
+    input.mouse.down = false;
+  });
+
+  return input;
+}
+
+/** Was a key pressed since the last tick? Consumes the press. */
+function wasPressed(input, code) {
+  if (!input.pressed.has(code)) return false;
+  input.pressed.delete(code);
+  return true;
+}
+
+/** Was the mouse clicked since the last tick? Consumes the click. */
+function wasClicked(input) {
+  if (!input.mouse.clicked) return null;
+  input.mouse.clicked = false;
+  return { x: input.mouse.clickX, y: input.mouse.clickY };
+}
+
+/** Clear the per-tick edge state at the end of a frame. */
+function endFrameInput(input) {
+  input.pressed.clear();
+  input.mouse.clicked = false;
+}
+
+return { createInput: createInput, wasPressed: wasPressed, wasClicked: wasClicked, endFrameInput: endFrameInput };
+})();
+
+__mods['audio.js'] = (function () {
+// Sound for Emberkeep: every effect is synthesized with WebAudio — no audio
+// files, no network. A crackling fire hums underneath once the keeper first acts.
+
+let ctx = null;
+let fireGain = null;
+let fireNoise = null;
+
+/** Start the audio graph. Call from a user gesture; browsers block it before then. */
+function initAudio() {
+  if (ctx) {
+    if (ctx.state === 'suspended') ctx.resume();
+    return;
+  }
+  try {
+    ctx = new (window.AudioContext || window.webkitAudioContext)();
+  } catch {
+    ctx = null;
+    return;
+  }
+  const len = ctx.sampleRate * 2;
+  const buffer = ctx.createBuffer(1, len, ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+  fireNoise = ctx.createBufferSource();
+  fireNoise.buffer = buffer;
+  fireNoise.loop = true;
+  const filter = ctx.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.frequency.value = 420;
+  fireGain = ctx.createGain();
+  fireGain.gain.value = 0.0;
+  fireNoise.connect(filter).connect(fireGain).connect(ctx.destination);
+  fireNoise.start();
+}
+
+/** How loud the fire crackles, 0..1, from how much fuel it holds. */
+function setFireLevel(level) {
+  if (ctx && fireGain) fireGain.gain.setTargetAtTime(level * 0.05, ctx.currentTime, 0.4);
+}
+
+function tone(freq, dur, type = 'sine', vol = 0.12, slideTo = null) {
+  if (!ctx) return;
+  const t = ctx.currentTime;
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, t);
+  if (slideTo !== null) osc.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+  gain.gain.setValueAtTime(vol, t);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  osc.connect(gain).connect(ctx.destination);
+  osc.start(t);
+  osc.stop(t + dur + 0.02);
+}
+
+function noiseBurst(dur, vol = 0.14, freq = 1800) {
+  if (!ctx) return;
+  const t = ctx.currentTime;
+  const len = Math.floor(ctx.sampleRate * dur);
+  const buffer = ctx.createBuffer(1, len, ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+  const src = ctx.createBufferSource();
+  src.buffer = buffer;
+  const filter = ctx.createBiquadFilter();
+  filter.type = 'bandpass';
+  filter.frequency.value = freq;
+  const gain = ctx.createGain();
+  gain.gain.value = vol;
+  src.connect(filter).connect(gain).connect(ctx.destination);
+  src.start(t);
+}
+
+/** A wood chip picked up. */
+function sfxPickup() {
+  tone(620, 0.09, 'sine', 0.1, 880);
+}
+
+/** An axe bite into a tree, or a pick on stone. */
+function sfxChop() {
+  noiseBurst(0.07, 0.16, 900);
+  tone(180, 0.06, 'triangle', 0.1);
+}
+
+/** A swing that lands on a wolf. */
+function sfxHit() {
+  noiseBurst(0.1, 0.2, 500);
+  tone(140, 0.12, 'square', 0.07, 90);
+}
+
+/** The keeper is bitten. */
+function sfxHurt() {
+  tone(220, 0.22, 'sawtooth', 0.12, 110);
+}
+
+/** Something was built. */
+function sfxCraft() {
+  tone(520, 0.1, 'sine', 0.1);
+  setTimeout(() => tone(780, 0.14, 'sine', 0.1), 90);
+}
+
+/** A distant wolf howl, two falling notes. */
+function sfxHowl() {
+  tone(392, 0.9, 'sine', 0.05, 311);
+  setTimeout(() => tone(311, 0.7, 'sine', 0.04, 262), 500);
+}
+
+/** Wood dropped on the fire. */
+function sfxFeed() {
+  noiseBurst(0.16, 0.12, 700);
+}
+
+/** Eating: a soft pop. */
+function sfxEat() {
+  tone(440, 0.08, 'sine', 0.09, 660);
+}
+
+return { initAudio: initAudio, setFireLevel: setFireLevel, sfxPickup: sfxPickup, sfxChop: sfxChop, sfxHit: sfxHit, sfxHurt: sfxHurt, sfxCraft: sfxCraft, sfxHowl: sfxHowl, sfxFeed: sfxFeed, sfxEat: sfxEat };
+})();
+
+__mods['render.js'] = (function () {
+// Rendering for Emberkeep: a hand-painted 2D island, amber firelight against deep
+// blue night, a camera that follows the keeper and leans ahead toward danger.
+
+const {WORLD_W, WORLD_H} = __mods['world.js'];
+const {fireRadius, fireBreath} = __mods['fire.js'];
+const {darknessOf, sunPosition, moonPosition, isNight} = __mods['weather.js'];
+const {GATHER_TIME} = __mods['player.js'];
+
+const VIEW_W = 1280;
+const VIEW_H = 720;
+
+let lightCanvas = null;
+let lightCtx = null;
+
+/** The camera: follow the keeper, lean ahead in the direction of travel. */
+function updateCamera(cam, player) {
+  const lookX = player.x + player.vx * 0.42;
+  const lookY = player.y + player.vy * 0.42;
+  const tx = Math.max(0, Math.min(WORLD_W - VIEW_W, lookX - VIEW_W / 2));
+  const ty = Math.max(0, Math.min(WORLD_H - VIEW_H, lookY - VIEW_H / 2));
+  cam.x += (tx - cam.x) * 0.12;
+  cam.y += (ty - cam.y) * 0.12;
+  cam.w = VIEW_W;
+  cam.h = VIEW_H;
+}
+
+function groundPatches(seed) {
+  const patches = [];
+  let s = seed;
+  const rnd = () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+  for (let i = 0; i < 130; i++) {
+    patches.push({
+      x: 90 + rnd() * (WORLD_W - 180),
+      y: 90 + rnd() * (WORLD_H - 180),
+      r: 26 + rnd() * 70,
+      tone: rnd(),
+    });
+  }
+  return patches;
+}
+const PATCHES = groundPatches(1234567);
+
+function ellipsePath(ctx, x, y, rx, ry) {
+  ctx.beginPath();
+  ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+}
+
+function drawTree(ctx, node, time) {
+  const sway = Math.sin(time * 0.9 + node.sway) * 2.5;
+  if (node.amount <= 0) {
+    ctx.fillStyle = '#6b4a2f';
+    ctx.beginPath();
+    ctx.arc(node.x, node.y, 13, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#8a6844';
+    ctx.beginPath();
+    ctx.arc(node.x - 3, node.y - 3, 8, 0, Math.PI * 2);
+    ctx.fill();
+    return;
+  }
+  ctx.fillStyle = '#4a3220';
+  ctx.fillRect(node.x - 5, node.y - 6, 10, 26);
+  const s = node.size;
+  const layers = [
+    { dx: 0, dy: -34, r: 30, c: '#2e5d33' },
+    { dx: -16, dy: -18, r: 24, c: '#356b3a' },
+    { dx: 16, dy: -18, r: 24, c: '#2a5230' },
+    { dx: 0, dy: -48, r: 22, c: '#3f7a44' },
+  ];
+  for (const l of layers) {
+    ctx.fillStyle = l.c;
+    ctx.beginPath();
+    ctx.arc(node.x + l.dx * s + sway, node.y + l.dy * s, l.r * s, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.fillStyle = 'rgba(255, 230, 150, 0.10)';
+  ctx.beginPath();
+  ctx.arc(node.x - 8 * s + sway, node.y - 44 * s, 12 * s, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawRock(ctx, node) {
+  ctx.fillStyle = node.amount <= 0 ? '#5a5a60' : '#7d7d88';
+  ctx.beginPath();
+  ctx.ellipse(node.x, node.y, 30 * node.size, 22 * node.size, 0.2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#9a9aa5';
+  ctx.beginPath();
+  ctx.ellipse(node.x - 7, node.y - 7, 16 * node.size, 11 * node.size, 0.2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#5f5f68';
+  ctx.beginPath();
+  ctx.ellipse(node.x + 8, node.y + 6, 12 * node.size, 8 * node.size, 0.2, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawBush(ctx, node, time) {
+  const sway = Math.sin(time * 1.3 + node.x) * 1.5;
+  ctx.fillStyle = '#2c5227';
+  ctx.beginPath();
+  ctx.arc(node.x - 12 + sway, node.y, 16, 0, Math.PI * 2);
+  ctx.arc(node.x + 12 + sway, node.y, 16, 0, Math.PI * 2);
+  ctx.arc(node.x + sway, node.y - 10, 18, 0, Math.PI * 2);
+  ctx.fill();
+  if (node.amount > 0) {
+    ctx.fillStyle = '#e5484d';
+    const spots = [[-14, -8], [4, -14], [14, -2], [-2, 2], [10, 6]];
+    for (let i = 0; i < Math.min(node.amount, spots.length); i++) {
+      const [dx, dy] = spots[i];
+      ctx.beginPath();
+      ctx.arc(node.x + dx + sway, node.y + dy, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+}
+
+function drawMushroom(ctx, node, time) {
+  const glow = 0.5 + 0.5 * Math.sin(time * 2.4 + node.glow);
+  ctx.fillStyle = `rgba(110, 240, 210, ${0.25 + glow * 0.35})`;
+  ctx.beginPath();
+  ctx.arc(node.x, node.y, 16 + glow * 4, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#e8e0c8';
+  ctx.fillRect(node.x - 2.5, node.y - 2, 5, 12);
+  ctx.fillStyle = '#5ec8a8';
+  ctx.beginPath();
+  ctx.arc(node.x, node.y - 4, 10, Math.PI, 0);
+  ctx.fill();
+  ctx.fillStyle = '#d9f7ec';
+  ctx.beginPath();
+  ctx.arc(node.x - 4, node.y - 7, 2, 0, Math.PI * 2);
+  ctx.arc(node.x + 4, node.y - 6, 2, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawFence(ctx, fence) {
+  ctx.save();
+  if (fence.broken) {
+    ctx.translate(fence.x, fence.y);
+    ctx.rotate(0.5);
+    ctx.translate(-fence.x, -fence.y);
+    ctx.globalAlpha = 0.75;
+  }
+  ctx.strokeStyle = '#7a5230';
+  ctx.lineWidth = 7;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(fence.x - 26, fence.y - 12);
+  ctx.lineTo(fence.x + 26, fence.y - 12);
+  ctx.moveTo(fence.x - 26, fence.y + 8);
+  ctx.lineTo(fence.x + 26, fence.y + 8);
+  ctx.stroke();
+  ctx.fillStyle = '#5d3d22';
+  ctx.fillRect(fence.x - 30, fence.y - 22, 8, 44);
+  ctx.fillRect(fence.x + 22, fence.y - 22, 8, 44);
+  ctx.restore();
+}
+
+function drawTrap(ctx, trap, time) {
+  ctx.strokeStyle = trap.armed ? '#c9a86a' : '#6b6b6b';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(trap.x, trap.y, 20, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.strokeStyle = '#8a8a8a';
+  ctx.lineWidth = 2;
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2 + 0.3;
+    ctx.beginPath();
+    ctx.moveTo(trap.x + Math.cos(a) * 12, trap.y + Math.sin(a) * 12);
+    ctx.lineTo(trap.x + Math.cos(a) * 20, trap.y + Math.sin(a) * 20);
+    ctx.stroke();
+  }
+  if (trap.armed) {
+    const pulse = 0.5 + 0.5 * Math.sin(time * 3 + trap.x);
+    ctx.fillStyle = `rgba(220, 190, 110, ${0.25 + pulse * 0.25})`;
+    ctx.beginPath();
+    ctx.arc(trap.x, trap.y, 13, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function drawWoodpile(ctx, pile) {
+  ctx.fillStyle = '#6e4525';
+  for (let i = 0; i < 3; i++) {
+    ctx.beginPath();
+    ctx.ellipse(pile.x + (i - 1) * 16, pile.y, 16, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.fillStyle = '#8a5a30';
+  for (let i = 0; i < 3; i++) {
+    ctx.beginPath();
+    ctx.ellipse(pile.x + (i - 1) * 16, pile.y - 3, 13, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function drawFire(ctx, fire, time) {
+  const breath = fireBreath(fire, time);
+  ctx.fillStyle = '#6f6f76';
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.arc(fire.x + Math.cos(a) * 34, fire.y + Math.sin(a) * 26, 9, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.fillStyle = '#4a3220';
+  ctx.save();
+  ctx.translate(fire.x, fire.y + 4);
+  ctx.rotate(0.5);
+  ctx.fillRect(-26, -5, 52, 10);
+  ctx.rotate(-1.0);
+  ctx.fillRect(-26, -5, 52, 10);
+  ctx.restore();
+  if (fire.out) return;
+  const flames = [
+    { r: 30, c: 'rgba(255, 122, 26, 0.85)', h: 52 },
+    { r: 21, c: 'rgba(255, 190, 60, 0.9)', h: 40 },
+    { r: 12, c: 'rgba(255, 240, 160, 0.95)', h: 28 },
+  ];
+  for (const f of flames) {
+    const wob = Math.sin(time * 7 + f.r) * 3;
+    ctx.fillStyle = f.c;
+    ctx.beginPath();
+    ctx.moveTo(fire.x - f.r * breath, fire.y + 6);
+    ctx.quadraticCurveTo(fire.x - f.r * 0.7 + wob, fire.y - f.h * 0.6 * breath, fire.x + wob * 0.5, fire.y - f.h * breath);
+    ctx.quadraticCurveTo(fire.x + f.r * 0.7 + wob, fire.y - f.h * 0.6 * breath, fire.x + f.r * breath, fire.y + 6);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.fillStyle = 'rgba(255, 220, 120, 0.9)';
+  for (let i = 0; i < 5; i++) {
+    const t = (time * 0.7 + i * 0.37) % 1;
+    const ex = fire.x + Math.sin(i * 12.9) * 22 * (1 - t * 0.4);
+    const ey = fire.y - 10 - t * 66;
+    ctx.globalAlpha = 0.9 * (1 - t);
+    ctx.fillRect(ex, ey, 2.5, 2.5);
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawPlayer(ctx, player, time) {
+  ctx.save();
+  ctx.translate(player.x, player.y);
+  if (player.hurtTimer > 0 && Math.floor(time * 14) % 2 === 0) ctx.globalAlpha = 0.45;
+  const bob = player.moving ? Math.sin(player.walkPhase) * 2.5 : 0;
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
+  ctx.beginPath();
+  ctx.ellipse(0, 16, 18, 6, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.rotate(player.dir + Math.PI / 2);
+  ctx.translate(0, bob);
+  ctx.fillStyle = '#c98a3d';
+  ctx.beginPath();
+  ctx.moveTo(0, -20);
+  ctx.quadraticCurveTo(15, -6, 13, 14);
+  ctx.lineTo(-13, 14);
+  ctx.quadraticCurveTo(-15, -6, 0, -20);
+  ctx.fill();
+  ctx.fillStyle = '#8a5a24';
+  ctx.beginPath();
+  ctx.arc(0, -8, 11, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#2a1a10';
+  ctx.beginPath();
+  ctx.arc(0, -7, 7.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#ffd27a';
+  ctx.beginPath();
+  ctx.arc(-2.8, -8, 1.6, 0, Math.PI * 2);
+  ctx.arc(2.8, -8, 1.6, 0, Math.PI * 2);
+  ctx.fill();
+  if (player.attackTimer > 0) {
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(0, 0, 34, -0.9, 0.9);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  if (player.gather) {
+    const p = player.gather.t / GATHER_TIME;
+    ctx.strokeStyle = 'rgba(255, 210, 122, 0.9)';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(player.x, player.y - 34, 12, -Math.PI / 2, -Math.PI / 2 + p * Math.PI * 2);
+    ctx.stroke();
+  }
+}
+
+function drawWolf(ctx, wolf, time) {
+  ctx.save();
+  ctx.translate(wolf.x, wolf.y);
+  const scale = wolf.alpha ? 1.45 : 1;
+  ctx.scale(scale, scale);
+  if (wolf.flash > 0) ctx.globalAlpha = 0.9;
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+  ctx.beginPath();
+  ctx.ellipse(0, 12, 22, 7, 0, 0, Math.PI * 2);
+  ctx.fill();
+  const body = wolf.flash > 0 ? '#e8e8e8' : '#0d0d14';
+  ctx.fillStyle = body;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 24, 13, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(-18, -8, 10, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(-24, -16);
+  ctx.lineTo(-20, -26);
+  ctx.lineTo(-15, -16);
+  ctx.moveTo(-13, -17);
+  ctx.lineTo(-10, -26);
+  ctx.lineTo(-6, -15);
+  ctx.fill();
+  const eyeColor = wolf.alpha ? '#ff4040' : '#ffb347';
+  const blink = Math.sin(time * 1.7 + wolf.x) > -0.86;
+  if (blink) {
+    ctx.fillStyle = eyeColor;
+    ctx.shadowColor = eyeColor;
+    ctx.shadowBlur = 8;
+    ctx.beginPath();
+    ctx.arc(-21, -9, 2.4, 0, Math.PI * 2);
+    ctx.arc(-14, -9, 2.4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+  }
+  ctx.restore();
+  if (wolf.trapped > 0) {
+    ctx.strokeStyle = 'rgba(201, 247, 178, 0.85)';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(wolf.x, wolf.y - 6, 26 + Math.sin(time * 4) * 2, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+}
+
+/** The whole scene: sky, island, things, creatures, light and weather. */
+function drawScene(ctx, state, cam, time) {
+  const { weather, world, fire, player } = state;
+  const dark = darknessOf(weather);
+  const night = isNight(weather);
+
+  const sky = ctx.createLinearGradient(0, 0, 0, VIEW_H);
+  if (!night) {
+    const warm = Math.max(0, 1 - Math.abs(weather.cycleTime - 78) / 40);
+    sky.addColorStop(0, warm > 0.4 ? '#e8a35c' : '#a8c8e0');
+    sky.addColorStop(0.45, warm > 0.4 ? '#f2c078' : '#cfe0ea');
+    sky.addColorStop(1, warm > 0.4 ? '#d98a4a' : '#b8d0dc');
+  } else {
+    sky.addColorStop(0, '#060a24');
+    sky.addColorStop(0.6, '#0a1233');
+    sky.addColorStop(1, '#101a3e');
+  }
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+
+  ctx.save();
+  ctx.translate(-cam.x, -cam.y);
+
+  const water = ctx.createLinearGradient(0, 0, 0, WORLD_H);
+  water.addColorStop(0, night ? '#0d2038' : '#2e6f8e');
+  water.addColorStop(1, night ? '#081426' : '#1d4e6b');
+  ctx.fillStyle = water;
+  ctx.fillRect(cam.x - 40, cam.y - 40, VIEW_W + 80, VIEW_H + 80);
+
+  ctx.strokeStyle = night ? 'rgba(160, 200, 240, 0.10)' : 'rgba(255, 255, 255, 0.22)';
+  ctx.lineWidth = 2;
+  for (let i = 0; i < 5; i++) {
+    const wy = 200 + i * 320 + Math.sin(time * 0.5 + i * 2) * 8;
+    ctx.beginPath();
+    for (let x = 0; x <= WORLD_W; x += 90) {
+      const yy = wy + Math.sin(x * 0.01 + i * 1.7 + time * 0.8) * 5;
+      if (x === 0) ctx.moveTo(x, yy);
+      else ctx.lineTo(x, yy);
+    }
+    ctx.stroke();
+  }
+
+  const sand = ctx.createRadialGradient(1300, 900, 300, 1300, 900, 1250);
+  sand.addColorStop(0, night ? '#3d4a2e' : '#7fae62');
+  sand.addColorStop(0.86, night ? '#33402a' : '#6f9e55');
+  sand.addColorStop(0.97, '#c9b183');
+  sand.addColorStop(1, '#c9b183');
+  ctx.fillStyle = sand;
+  ellipsePath(ctx, 1300, 900, 1250, 850);
+  ctx.fill();
+
+  for (const p of PATCHES) {
+    if (p.x < cam.x - 120 || p.x > cam.x + VIEW_W + 120 || p.y < cam.y - 120 || p.y > cam.y + VIEW_H + 120) continue;
+    ctx.fillStyle = p.tone < 0.5 ? 'rgba(60, 110, 60, 0.16)' : 'rgba(190, 180, 110, 0.12)';
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  for (const pile of world.woodpiles) drawWoodpile(ctx, pile);
+  for (const trap of world.traps) drawTrap(ctx, trap, time);
+  for (const fence of world.fences) drawFence(ctx, fence);
+  for (const node of world.trees) drawTree(ctx, node, time);
+  for (const node of world.rocks) drawRock(ctx, node);
+  for (const node of world.bushes) drawBush(ctx, node, time);
+  for (const node of world.mushrooms) drawMushroom(ctx, node, time);
+  drawFire(ctx, fire, time);
+
+  for (const wolf of state.wolves) drawWolf(ctx, wolf, time);
+  drawPlayer(ctx, player, time);
+
+  if (state.placing) {
+    const mx = state.placeX;
+    const my = state.placeY;
+    ctx.globalAlpha = 0.65;
+    if (state.placing === 'fence') drawFence(ctx, { x: mx, y: my, broken: false });
+    else drawTrap(ctx, { x: mx, y: my, armed: true }, time);
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = 'rgba(255, 210, 122, 0.8)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(mx, my, 34, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  for (const f of state.floats) {
+    const a = Math.max(0, 1 - f.t / f.life);
+    ctx.globalAlpha = a;
+    ctx.font = 'bold 17px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = f.color;
+    ctx.fillText(f.text, f.x, f.y);
+    ctx.globalAlpha = 1;
+  }
+
+  ctx.restore();
+
+  const glowR = fireRadius(fire);
+  if (!fire.out && glowR > 0) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const gx = fire.x - cam.x;
+    const gy = fire.y - cam.y;
+    const glow = ctx.createRadialGradient(gx, gy, 10, gx, gy, glowR * 1.15);
+    glow.addColorStop(0, 'rgba(255, 166, 50, 0.34)');
+    glow.addColorStop(0.55, 'rgba(255, 120, 30, 0.13)');
+    glow.addColorStop(1, 'rgba(255, 120, 30, 0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(gx - glowR * 1.2, gy - glowR * 1.2, glowR * 2.4, glowR * 2.4);
+    ctx.restore();
+  }
+
+  if (!lightCanvas) {
+    lightCanvas = document.createElement('canvas');
+    lightCanvas.width = VIEW_W;
+    lightCanvas.height = VIEW_H;
+    lightCtx = lightCanvas.getContext('2d');
+  }
+  const lc = lightCtx;
+  lc.clearRect(0, 0, VIEW_W, VIEW_H);
+  lc.globalCompositeOperation = 'source-over';
+  lc.fillStyle = `rgba(5, 9, 28, ${dark.toFixed(3)})`;
+  lc.fillRect(0, 0, VIEW_W, VIEW_H);
+  lc.globalCompositeOperation = 'destination-out';
+  const punch = (x, y, r, strength) => {
+    if (r <= 0) return;
+    const g = lc.createRadialGradient(x, y, r * 0.12, x, y, r);
+    g.addColorStop(0, `rgba(0, 0, 0, ${strength})`);
+    g.addColorStop(0.7, `rgba(0, 0, 0, ${strength * 0.55})`);
+    g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    lc.fillStyle = g;
+    lc.beginPath();
+    lc.arc(x, y, r, 0, Math.PI * 2);
+    lc.fill();
+  };
+  if (!fire.out) punch(fire.x - cam.x, fire.y - cam.y, glowR * 1.05, 0.96);
+  if (player.torchLit && state.inv.torch > 0) {
+    punch(player.x - cam.x, player.y - cam.y, 92, 0.85);
+  }
+  punch(VIEW_W / 2, VIEW_H / 2, 700, 0.16);
+  ctx.drawImage(lightCanvas, 0, 0);
+
+  if (night) {
+    ctx.save();
+    const pos = moonPosition(weather);
+    const mx = pos.x * VIEW_W;
+    const my = 52 + pos.y * 110;
+    const mg = ctx.createRadialGradient(mx, my, 4, mx, my, 90);
+    mg.addColorStop(0, 'rgba(230, 235, 255, 0.5)');
+    mg.addColorStop(1, 'rgba(230, 235, 255, 0)');
+    ctx.fillStyle = mg;
+    ctx.fillRect(mx - 90, my - 90, 180, 180);
+    ctx.fillStyle = '#e8ecff';
+    ctx.beginPath();
+    ctx.arc(mx, my, 24, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(190, 198, 230, 0.7)';
+    ctx.beginPath();
+    ctx.arc(mx - 7, my - 5, 5, 0, Math.PI * 2);
+    ctx.arc(mx + 8, my + 7, 4, 0, Math.PI * 2);
+    ctx.fill();
+    for (let i = 0; i < 46; i++) {
+      const sx = (i * 271.7) % VIEW_W;
+      const sy = (i * 137.3) % 260;
+      const tw = 0.35 + 0.65 * Math.abs(Math.sin(time * 0.8 + i));
+      ctx.fillStyle = `rgba(255, 255, 255, ${(tw * 0.75).toFixed(2)})`;
+      ctx.fillRect(sx, sy, 2, 2);
+    }
+    ctx.restore();
+  } else {
+    const pos = sunPosition(weather);
+    const sx = pos.x * VIEW_W;
+    const sy = 46 + pos.y * 120;
+    ctx.save();
+    const sg = ctx.createRadialGradient(sx, sy, 6, sx, sy, 130);
+    sg.addColorStop(0, 'rgba(255, 214, 120, 0.75)');
+    sg.addColorStop(1, 'rgba(255, 214, 120, 0)');
+    ctx.fillStyle = sg;
+    ctx.fillRect(sx - 130, sy - 130, 260, 260);
+    ctx.fillStyle = '#ffd76e';
+    ctx.beginPath();
+    ctx.arc(sx, sy, 30, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  if (night) {
+    for (const fly of weather.fireflies) {
+      const fx = fly.x - cam.x;
+      const fy = fly.y - cam.y;
+      if (fx < -20 || fx > VIEW_W + 20 || fy < -20 || fy > VIEW_H + 20) continue;
+      const blink = Math.max(0, Math.sin(fly.phase * 2.2));
+      if (blink < 0.15) continue;
+      ctx.fillStyle = `rgba(190, 255, 170, ${(blink * 0.85).toFixed(2)})`;
+      ctx.beginPath();
+      ctx.arc(fx, fy, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  if (weather.rain > 0) {
+    ctx.strokeStyle = `rgba(180, 205, 235, ${0.34 * weather.rain})`;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    for (const drop of weather.drops) {
+      const dx = drop.x - cam.x;
+      const dy = drop.y - cam.y;
+      ctx.moveTo(dx, dy);
+      ctx.lineTo(dx - 7, dy + 20);
+    }
+    ctx.stroke();
+  }
+
+  for (const blob of weather.fog) {
+    const fx = blob.x - cam.x;
+    const fy = blob.y - cam.y;
+    if (fx < -360 || fx > VIEW_W + 360 || fy < -360 || fy > VIEW_H + 360) continue;
+    const fg = ctx.createRadialGradient(fx, fy, 10, fx, fy, blob.r);
+    fg.addColorStop(0, `rgba(210, 220, 235, ${night ? 0.05 : 0.08})`);
+    fg.addColorStop(1, 'rgba(210, 220, 235, 0)');
+    ctx.fillStyle = fg;
+    ctx.fillRect(fx - blob.r, fy - blob.r, blob.r * 2, blob.r * 2);
+  }
+
+  const vg = ctx.createRadialGradient(VIEW_W / 2, VIEW_H / 2, VIEW_H * 0.42, VIEW_W / 2, VIEW_H / 2, VIEW_H * 0.78);
+  vg.addColorStop(0, 'rgba(0, 0, 0, 0)');
+  vg.addColorStop(1, 'rgba(0, 0, 0, 0.28)');
+  ctx.fillStyle = vg;
+  ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+}
+
+return { updateCamera: updateCamera, drawScene: drawScene };
+})();
+
+__mods['hud.js'] = (function () {
+// The HUD for Emberkeep: hearts, hunger, the day clock, the fire gauge, the six
+// inventory slots and the crafting menu — all DOM, so the text stays crisp when a
+// screenshot is shrunk to a thumbnail.
+
+const {SLOT_DEFS} = __mods['items.js'];
+const {recipeView} = __mods['craft.js'];
+const {isNight, skyLabel, phaseTime, DAY_LENGTH, NIGHT_LENGTH} = __mods['weather.js'];
+
+let els = null;
+
+/** Grab the HUD elements once, and build the inventory slots and craft cards. */
+function initHud() {
+  els = {
+    hearts: document.getElementById('hearts'),
+    hungerFill: document.getElementById('hungerFill'),
+    hungerText: document.getElementById('hungerText'),
+    dayLabel: document.getElementById('dayLabel'),
+    skyLabel: document.getElementById('skyLabel'),
+    timeDot: document.getElementById('timeDot'),
+    fuelFill: document.getElementById('fuelFill'),
+    fuelText: document.getElementById('fuelText'),
+    invBar: document.getElementById('invBar'),
+    prompt: document.getElementById('prompt'),
+    toasts: document.getElementById('toasts'),
+    craftMenu: document.getElementById('craftMenu'),
+    craftCards: document.getElementById('craftCards'),
+    titleScreen: document.getElementById('titleScreen'),
+    deathScreen: document.getElementById('deathScreen'),
+    deathStats: document.getElementById('deathStats'),
+  };
+  els.invBar.innerHTML = SLOT_DEFS.map(
+    (s) => `<div class="slot" data-slot="${s.key}"><span class="slot-icon">${s.icon}</span><span class="slot-name">${s.name}</span><span class="slot-count">0</span></div>`,
+  ).join('');
+}
+
+/** Refresh every readout from the live state. Call once a frame. */
+function updateHud(state) {
+  if (!els) return;
+  const { player, weather, fire, inv } = state;
+
+  let hearts = '';
+  for (let i = 0; i < player.maxHp; i++) {
+    hearts += i < player.hp ? '<span class="heart full">♥</span>' : '<span class="heart empty">♡</span>';
+  }
+  els.hearts.innerHTML = hearts;
+  els.hungerFill.style.width = `${Math.max(0, player.hunger).toFixed(0)}%`;
+  els.hungerFill.classList.toggle('low', player.hunger < 30);
+  els.hungerText.textContent = `饥饿 ${Math.max(0, Math.round(player.hunger))}`;
+
+  const night = isNight(weather);
+  els.dayLabel.textContent = night ? `第 ${state.day} 夜` : `第 ${state.day} 天`;
+  els.skyLabel.textContent = skyLabel(weather);
+  const frac = night ? phaseTime(weather) / NIGHT_LENGTH : weather.cycleTime / DAY_LENGTH;
+  els.timeDot.style.left = `${4 + frac * 92}%`;
+  els.timeDot.textContent = night ? '🌙' : '☀️';
+  els.timeDot.classList.toggle('night', night);
+
+  els.fuelFill.style.width = `${(fire.fuel / fire.maxFuel) * 100}%`;
+  els.fuelFill.classList.toggle('low', fire.fuel < 25);
+  els.fuelText.textContent = fire.out ? '火灭了！' : `篝火 ${fire.level} 级 · 燃料 ${Math.round(fire.fuel)}`;
+
+  for (const slot of SLOT_DEFS) {
+    const el = els.invBar.querySelector(`[data-slot="${slot.key}"]`);
+    if (!el) continue;
+    const count = inv[slot.key] ?? 0;
+    el.querySelector('.slot-count').textContent = count;
+    el.classList.toggle('has', count > 0);
+    el.classList.toggle('active', state.placing === 'fence' && slot.key === 'fence');
+  }
+
+  if (state.craftOpen) renderCraftMenu(state);
+  els.craftMenu.classList.toggle('hidden', !state.craftOpen);
+}
+
+/** Rebuild the four recipe cards with live costs and affordability. */
+function renderCraftMenu(state) {
+  if (!els) return;
+  const rows = recipeView(state.inv, state.fire);
+  els.craftCards.innerHTML = rows
+    .map(
+      (r) => `<button class="card ${r.afford ? '' : 'cant'}" data-recipe="${r.id}">
+        <span class="card-key">${r.key}</span>
+        <span class="card-icon">${r.icon}</span>
+        <span class="card-name">${r.name}</span>
+        <span class="card-desc">${r.maxed ? '已升到顶级' : r.desc}</span>
+        <span class="card-cost">${r.maxed ? '—' : r.costText}</span>
+      </button>`,
+    )
+    .join('');
+}
+
+/** The one-line hint above the inventory bar ("按 E 采集" and friends). */
+function setPrompt(text) {
+  if (!els) return;
+  els.prompt.textContent = text ?? '';
+  els.prompt.classList.toggle('show', !!text);
+}
+
+/** A short message that floats up and fades. */
+function showToast(text) {
+  if (!els || !text) return;
+  const div = document.createElement('div');
+  div.className = 'toast';
+  div.textContent = text;
+  els.toasts.appendChild(div);
+  while (els.toasts.children.length > 4) els.toasts.removeChild(els.toasts.firstChild);
+  setTimeout(() => div.remove(), 3600);
+}
+
+function showTitle() {
+  if (els) els.titleScreen.classList.remove('hidden');
+}
+function hideTitle() {
+  if (els) els.titleScreen.classList.add('hidden');
+}
+function showDeath(state) {
+  if (!els) return;
+  els.deathStats.textContent = `你在第 ${state.day} ${isNight(state.weather) ? '夜' : '天'}倒下了 · 熬过 ${Math.max(0, state.day - 1)} 夜 · 驱散 ${state.kills} 只影狼`;
+  els.deathScreen.classList.remove('hidden');
+}
+function hideDeath() {
+  if (els) els.deathScreen.classList.add('hidden');
+}
+
+return { initHud: initHud, updateHud: updateHud, renderCraftMenu: renderCraftMenu, setPrompt: setPrompt, showToast: showToast, showTitle: showTitle, hideTitle: hideTitle, showDeath: showDeath, hideDeath: hideDeath };
+})();
+
+__mods['shots.js'] = (function () {
+// Screenshot staging for Emberkeep: `?shot=cover|night|craft|build&seed=7` puts the
+// game into a real, reachable state — fixed seed, fixed time of day, fixed kit —
+// and freezes the simulation so the frame is stable. Nothing here is faked: every
+// staged thing is something a player can actually have at that moment.
+
+const {makeWolf} = __mods['wolves.js'];
+const {DAY_LENGTH} = __mods['weather.js'];
+const {fireRadius} = __mods['fire.js'];
+
+const SHOT_NAMES = ['cover', 'night', 'craft', 'build'];
+
+/** Read the staging request out of the page's URL. */
+function shotFromUrl() {
+  const params = new URLSearchParams(window.location.search);
+  const shot = params.get('shot');
+  const seed = Number.parseInt(params.get('seed') ?? '7', 10);
+  return {
+    shot: SHOT_NAMES.includes(shot) ? shot : null,
+    seed: Number.isFinite(seed) ? seed : 7,
+  };
+}
+
+function stageCommon(state) {
+  state.frozen = true;
+  state.mode = 'play';
+  state.craftOpen = false;
+  state.placing = null;
+  state.wolves = [];
+  state.world.fences = [];
+  state.world.traps = [];
+  state.world.woodpiles = [];
+}
+
+function nearFire(state, dx, dy) {
+  state.player.x = state.fire.x + dx;
+  state.player.y = state.fire.y + dy;
+}
+
+/** The cover: golden late afternoon, keeper by the fire, fence and trap built. */
+function stageCover(state) {
+  stageCommon(state);
+  state.weather.cycleTime = 72;
+  state.weather.rain = 0;
+  nearFire(state, 70, 44);
+  state.player.dir = -Math.PI / 2;
+  state.player.hp = 10;
+  state.player.hunger = 82;
+  state.inv.wood = 12;
+  state.inv.stone = 8;
+  state.inv.berry = 6;
+  state.inv.mushroom = 1;
+  state.fire.fuel = 78;
+  state.fire.level = 1;
+  state.world.fences.push(
+    { x: state.fire.x - 170, y: state.fire.y - 40, broken: false },
+    { x: state.fire.x - 170, y: state.fire.y + 30, broken: false },
+    { x: state.fire.x - 170, y: state.fire.y + 100, broken: false },
+  );
+  state.world.traps.push({ x: state.fire.x + 150, y: state.fire.y + 92, armed: true, cooldown: 0 });
+  state.world.woodpiles.push({ x: state.fire.x + 96, y: state.fire.y + 108 });
+  const wolf = makeWolf(state.fire.x - 330, state.fire.y - 195);
+  wolf.angle = Math.atan2(wolf.y - state.fire.y, wolf.x - state.fire.x);
+  state.wolves = [wolf];
+}
+
+/** The night: moon up, firelight ringed by three pairs of lit eyes. */
+function stageNight(state) {
+  stageCommon(state);
+  state.weather.cycleTime = DAY_LENGTH + 28;
+  state.weather.rain = 0;
+  nearFire(state, 46, 30);
+  state.player.dir = -Math.PI * 0.75;
+  state.player.hp = 8;
+  state.player.hunger = 48;
+  state.player.torchLit = true;
+  state.inv.wood = 6;
+  state.inv.stone = 4;
+  state.inv.berry = 2;
+  state.inv.torch = 1;
+  state.fire.fuel = 65;
+  state.fire.level = 2;
+  state.fire.maxFuel = 130;
+  const edge = fireRadius(state.fire) + 42;
+  state.wolves = [0.5, 2.4, 4.4].map((ang) => {
+    const wolf = makeWolf(
+      state.fire.x + Math.cos(ang) * (edge + 26),
+      state.fire.y + Math.sin(ang) * (edge + 26),
+    );
+    wolf.angle = ang;
+    return wolf;
+  });
+}
+
+/** The craft menu: open, four recipes, a pack full of the day's gathering. */
+function stageCraft(state) {
+  stageCommon(state);
+  state.weather.cycleTime = 30;
+  state.weather.rain = 0;
+  nearFire(state, 60, 52);
+  state.player.hp = 10;
+  state.player.hunger = 90;
+  state.inv.wood = 18;
+  state.inv.stone = 12;
+  state.inv.berry = 9;
+  state.inv.mushroom = 3;
+  state.inv.torch = 1;
+  state.inv.fence = 2;
+  state.fire.fuel = 80;
+  state.craftOpen = true;
+}
+
+/** The build: midday, ghost fence in hand, upgraded fire and a trap behind. */
+function stageBuild(state) {
+  stageCommon(state);
+  state.weather.cycleTime = 20;
+  state.weather.rain = 0;
+  nearFire(state, 92, -28);
+  state.player.dir = -0.4;
+  state.player.hp = 10;
+  state.player.hunger = 94;
+  state.inv.wood = 8;
+  state.inv.stone = 6;
+  state.inv.berry = 4;
+  state.inv.fence = 2;
+  state.fire.fuel = 90;
+  state.fire.level = 2;
+  state.fire.maxFuel = 130;
+  state.world.traps.push({ x: state.fire.x - 120, y: state.fire.y + 110, armed: true, cooldown: 0 });
+  state.world.woodpiles.push(
+    { x: state.fire.x + 130, y: state.fire.y + 130 },
+    { x: state.fire.x + 168, y: state.fire.y + 118 },
+  );
+  state.placing = 'fence';
+  state.placeX = state.fire.x + 150;
+  state.placeY = state.fire.y - 70;
+}
+
+/** Apply one staging preset to a fresh game state. */
+function applyShot(state, name) {
+  if (name === 'cover') stageCover(state);
+  else if (name === 'night') stageNight(state);
+  else if (name === 'craft') stageCraft(state);
+  else if (name === 'build') stageBuild(state);
+}
+
+return { SHOT_NAMES: SHOT_NAMES, shotFromUrl: shotFromUrl, applyShot: applyShot };
+})();
+
+__mods['main.js'] = (function () {
+// Emberkeep: the keeper, the fire and the night. Main loop, state machine and
+// wiring — every other file does one job; this one makes them play together.
+
+const {generateWorld, sproutMushrooms, regrowAtDawn, FIRE_X, FIRE_Y} = __mods['world.js'];
+const {emptyInventory} = __mods['items.js'];
+const {createFire, burnFuel, fireRadius} = __mods['fire.js'];
+const {createWeather, updateWeather, isNight, DAY_LENGTH, NIGHT_LENGTH,} = __mods['weather.js'];
+const {createPlayer, updatePlayer, nearestNode, updateGather, attackWolves, eatBerry, eatMushroom, feedCampfire, updateHunger, GATHER_RANGE,} = __mods['player.js'];
+const {spawnNightWolves, updateWolves, clearWolves, nearestWolf} = __mods['wolves.js'];
+const {craftRecipe, startPlacingFence, placeHeld, cancelPlacing} = __mods['craft.js'];
+const {createInput, wasPressed, wasClicked, endFrameInput} = __mods['input.js'];
+const {initAudio, setFireLevel, sfxPickup, sfxChop, sfxHit, sfxHurt, sfxCraft, sfxHowl, sfxFeed, sfxEat,} = __mods['audio.js'];
+const {drawScene, updateCamera} = __mods['render.js'];
+const {initHud, updateHud, setPrompt, showToast, renderCraftMenu, showTitle, hideTitle, showDeath, hideDeath,} = __mods['hud.js'];
+const {shotFromUrl, applyShot} = __mods['shots.js'];
+const {mulberry32, hashSeed} = __mods['random.js'];
+
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+
+function newGame(seed) {
+  const world = generateWorld(seed);
+  const weather = createWeather(seed);
+  return {
+    seed,
+    mode: 'title',
+    day: 1,
+    time: 0,
+    world,
+    weather,
+    player: createPlayer(FIRE_X, FIRE_Y + 110),
+    fire: createFire(),
+    inv: emptyInventory(),
+    wolves: [],
+    floats: [],
+    kills: 0,
+    craftOpen: false,
+    placing: null,
+    placeX: 0,
+    placeY: 0,
+    frozen: false,
+    paused: false,
+    prevHp: 10,
+    lowFuelWarned: false,
+    cam: { x: FIRE_X - 640, y: FIRE_Y - 360, w: 1280, h: 720 },
+  };
+}
+
+function addFloat(state, x, y, text, color) {
+  state.floats.push({ x, y, text, color, t: 0, life: 1.5 });
+}
+
+const NODE_VERBS = { tree: '砍树', rock: '敲石头', bush: '摘浆果', mushroom: '采蘑菇' };
+
+function nodeName(node) {
+  return { tree: '树', rock: '石头', bush: '浆果丛', mushroom: '蘑菇' }[node.kind] ?? '';
+}
+
+function startPlaying(state) {
+  initAudio();
+  state.mode = 'play';
+  hideTitle();
+  hideDeath();
+  showToast('白天 90 秒：砍树、敲石、摘浆果，入夜前把火烧旺');
+}
+
+function restart(state) {
+  const fresh = newGame((Math.random() * 1e9) | 0);
+  Object.assign(state, fresh);
+  state.mode = 'play';
+  hideDeath();
+  showToast('新的一天，火重新点燃了');
+}
+
+function screenToWorld(state, sx, sy) {
+  return { x: sx + state.cam.x, y: sy + state.cam.y };
+}
+
+function update(state, dt, input) {
+  state.time += dt;
+  const { player, fire, weather, world } = state;
+
+  const event = updateWeather(weather, dt, state.cam);
+  if (event === 'dawn') {
+    state.day += 1;
+    regrowAtDawn(world);
+    clearWolves(state);
+    showToast(`第 ${state.day} 天：清晨来临，浆果与树木重新长出`);
+  } else if (event === 'dusk') {
+    sproutMushrooms(world, mulberry32(hashSeed(`night-${state.seed}-${state.day}`)));
+    spawnNightWolves(state);
+    sfxHowl();
+    showToast('夜幕降临，影狼从黑暗里围上来了');
+  } else if (event === 'rain-start') {
+    showToast('下雨了，火烧得更快了');
+  }
+
+  const night = isNight(weather);
+  const wentOut = burnFuel(fire, dt, night, weather.rain > 0);
+  if (wentOut) {
+    showToast('篝火熄灭了！快添柴，狼群要扑上来了');
+    sfxHowl();
+  }
+  if (!fire.out && fire.fuel < 25 && !state.lowFuelWarned) {
+    state.lowFuelWarned = true;
+    showToast('篝火燃料不多了，按 F 添柴');
+  }
+  if (fire.fuel > 40) state.lowFuelWarned = false;
+  setFireLevel(fire.out ? 0 : fire.fuel / fire.maxFuel);
+
+  player.torchLit = night && state.inv.torch > 0;
+
+  updatePlayer(player, input.keys, dt, world);
+
+  const holdingGather =
+    input.keys.has('KeyE') ||
+    (input.mouse.down && nearestNode(player, world) !== null);
+  const got = updateGather(player, world, state.inv, holdingGather, dt, (x, y, t, c) =>
+    addFloat(state, x, y, t, c),
+  );
+  if (got) sfxChop();
+
+  const click = wasClicked(input);
+  if (click) {
+    const w = screenToWorld(state, click.x, click.y);
+    if (state.placing) {
+      const msg = placeHeld(state, w.x, w.y);
+      if (msg) {
+        showToast(msg);
+        sfxCraft();
+      }
+    } else {
+      const wolf = nearestWolf(state.wolves, w.x, w.y, 130);
+      if (wolf) {
+        player.dir = Math.atan2(wolf.y - player.y, wolf.x - player.x);
+      } else {
+        player.dir = Math.atan2(w.y - player.y, w.x - player.x);
+      }
+      const before = state.wolves.length;
+      const hits = attackWolves(player, state.wolves, (x, y, t, c) => addFloat(state, x, y, t, c));
+      if (hits > 0) sfxHit();
+      state.kills += Math.max(0, before - state.wolves.length);
+    }
+  }
+
+  if (state.placing) {
+    const w = screenToWorld(state, input.mouse.x, input.mouse.y);
+    state.placeX = w.x;
+    state.placeY = w.y;
+  }
+
+  const beforeWolves = state.wolves.length;
+  updateWolves(state, dt, (x, y, t, c) => addFloat(state, x, y, t, c));
+  state.kills += Math.max(0, beforeWolves - state.wolves.length);
+
+  const starved = updateHunger(player, dt);
+  if (starved) showToast('饥饿难耐，生命在流失');
+  if (player.hp < state.prevHp) sfxHurt();
+  state.prevHp = player.hp;
+
+  if (player.hp <= 0 && state.mode === 'play') {
+    state.mode = 'dead';
+    showDeath(state);
+    return;
+  }
+
+  for (const f of state.floats) {
+    f.t += dt;
+    f.y -= 26 * dt;
+  }
+  state.floats = state.floats.filter((f) => f.t < f.life);
+
+  for (const trap of world.traps) {
+    if (trap.cooldown > 0) {
+      trap.cooldown -= dt;
+      if (trap.cooldown <= 0) trap.armed = true;
+    }
+  }
+
+  updateCamera(state.cam, player);
+}
+
+function handleKeys(state, input) {
+  if (wasPressed(input, 'KeyQ') && state.mode === 'play') {
+    state.craftOpen = !state.craftOpen;
+    state.placing = null;
+    if (state.craftOpen) renderCraftMenu(state);
+  }
+  if (wasPressed(input, 'Escape')) {
+    if (state.placing) cancelPlacing(state);
+    else if (state.craftOpen) state.craftOpen = false;
+  }
+  if (wasPressed(input, 'KeyP') && state.mode === 'play') {
+    state.paused = !state.paused;
+    showToast(state.paused ? '已暂停，按 P 继续' : '继续守夜');
+  }
+  if (state.mode === 'play' && !state.paused) {
+    if (state.craftOpen) {
+      for (const [key, id] of [['Digit1', 'upgrade'], ['Digit2', 'torch'], ['Digit3', 'fence'], ['Digit4', 'trap']]) {
+        if (wasPressed(input, key)) {
+          const msg = craftRecipe(state, id);
+          if (msg) {
+            showToast(msg);
+            if (msg.includes('做好') || msg.includes('升到')) sfxCraft();
+            if (msg.includes('陷阱') && state.placing) sfxCraft();
+          }
+          renderCraftMenu(state);
+        }
+      }
+    } else {
+      if (wasPressed(input, 'Digit1')) {
+        if (eatBerry(state.player, state.inv)) {
+          showToast('吃了浆果，饥饿 +25');
+          sfxEat();
+        } else showToast('没有浆果可吃');
+      }
+      if (wasPressed(input, 'Digit2')) {
+        if (eatMushroom(state.player, state.inv)) {
+          showToast('吃了蘑菇，生命 +1');
+          sfxEat();
+        } else showToast('没有蘑菇可吃');
+      }
+      if (wasPressed(input, 'Digit6')) {
+        if (state.placing === 'fence') cancelPlacing(state);
+        else if (startPlacingFence(state)) showToast('拿着栅栏，点击地面放置');
+        else showToast('没有做好的栅栏，先按 Q 制作');
+      }
+      if (wasPressed(input, 'KeyF')) {
+        const near = Math.hypot(state.player.x - state.fire.x, state.player.y - state.fire.y) < 130;
+        if (!near) showToast('要站在篝火旁才能添柴');
+        else {
+          const gain = feedCampfire(state.player, state.fire, state.inv);
+          if (gain > 0) {
+            showToast(`添了一根柴，燃料 +${gain}`);
+            sfxFeed();
+          } else showToast('没有木材了');
+        }
+      }
+    }
+  }
+  if (state.mode === 'dead' && wasPressed(input, 'KeyR')) restart(state);
+  if (state.mode === 'title' && (wasPressed(input, 'Enter') || wasPressed(input, 'Space'))) {
+    startPlaying(state);
+  }
+}
+
+function currentPrompt(state) {
+  if (state.mode !== 'play' || state.paused) return '';
+  if (state.placing === 'fence') return '放置木栅栏：点击地面 · 右键取消';
+  if (state.placing === 'trap') return '放置陷阱：点击地面 · 右键取消';
+  if (state.craftOpen) return '制作菜单：按 1-4 制作 · Q 关闭';
+  const node = nearestNode(state.player, state.world);
+  if (node) return `按住 E ${NODE_VERBS[node.kind]}（${nodeName(node)}）`;
+  const nearFire = Math.hypot(state.player.x - state.fire.x, state.player.y - state.fire.y) < 130;
+  if (nearFire && state.inv.wood > 0) return '按 F 添柴（木材×1）· Q 打开制作';
+  if (nearFire) return 'Q 打开制作 · 砍树得木材';
+  if (isNight(state.weather) && state.wolves.length > 0) return '影狼来了！靠近点击攻击 · 守住火光';
+  return 'WASD 移动 · E 采集 · Q 制作 · F 添柴';
+}
+
+const { shot, seed } = shotFromUrl();
+const state = newGame(seed);
+window.__emberkeep = state;
+const input = createInput(canvas);
+initHud();
+
+canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+canvas.addEventListener('mousedown', (e) => {
+  if (e.button === 2) {
+    if (state.placing) cancelPlacing(state);
+    else if (state.craftOpen) state.craftOpen = false;
+  }
+});
+document.getElementById('startButton').addEventListener('click', () => startPlaying(state));
+document.getElementById('restartButton').addEventListener('click', () => restart(state));
+document.getElementById('craftCards').addEventListener('click', (e) => {
+  const card = e.target.closest('[data-recipe]');
+  if (!card || state.mode !== 'play') return;
+  const msg = craftRecipe(state, card.dataset.recipe);
+  if (msg) {
+    showToast(msg);
+    if (msg.includes('做好') || msg.includes('升到')) sfxCraft();
+  }
+  renderCraftMenu(state);
+});
+
+if (shot) {
+  applyShot(state, shot);
+  hideTitle();
+  state.mode = 'play';
+  document.title = `Emberkeep — ${shot}`;
+} else {
+  showTitle();
+}
+
+let last = performance.now();
+let hudTimer = 1;
+let frames = 0;
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  handleKeys(state, input);
+  if (state.mode === 'play' && !state.paused && !state.frozen) {
+    update(state, dt, input);
+  } else if (state.mode === 'title') {
+    state.time += dt;
+    state.fire.flicker = state.time;
+  }
+  if (state.frozen) state.time += dt;
+  drawScene(ctx, state, state.cam, state.time);
+  hudTimer += dt;
+  if (hudTimer > 0.12) {
+    hudTimer = 0;
+    updateHud(state);
+    setPrompt(currentPrompt(state));
+  }
+  endFrameInput(input);
+  frames += 1;
+  if (frames === 3) window.__emberkeepReady = true;
+}
+
+requestAnimationFrame(frame);
+
+return {  };
+})();
+</script>
+</body>
+</html>
