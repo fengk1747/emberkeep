@@ -340,6 +340,40 @@ function drawWolf(ctx, wolf, time) {
   }
 }
 
+/** A faint cold rim light on a night wolf's silhouette. It is drawn after the
+    darkness overlay (see drawScene) so the body stays readable at thumbnail
+    size; the lit eyes are untouched. Two passes: a soft halo, then the edge. */
+function drawWolfRim(ctx, wolf, cam) {
+  ctx.save();
+  ctx.translate(wolf.x - cam.x, wolf.y - cam.y);
+  const scale = wolf.alpha ? 1.45 : 1;
+  ctx.scale(scale, scale);
+  ctx.lineJoin = 'round';
+  const trace = () => {
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 24, 13, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(-18, -8, 10, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(-24, -16);
+    ctx.lineTo(-20, -26);
+    ctx.lineTo(-15, -16);
+    ctx.moveTo(-13, -17);
+    ctx.lineTo(-10, -26);
+    ctx.lineTo(-6, -15);
+    ctx.stroke();
+  };
+  ctx.strokeStyle = 'rgba(150, 182, 226, 0.10)';
+  ctx.lineWidth = 6;
+  trace();
+  ctx.strokeStyle = 'rgba(150, 182, 226, 0.38)';
+  ctx.lineWidth = 2.6;
+  trace();
+  ctx.restore();
+}
+
 /** The whole scene: sky, island, things, creatures, light and weather. */
 export function drawScene(ctx, state, cam, time) {
   const { weather, world, fire, player } = state;
@@ -481,6 +515,10 @@ export function drawScene(ctx, state, cam, time) {
   }
   punch(VIEW_W / 2, VIEW_H / 2, 700, 0.16);
   ctx.drawImage(lightCanvas, 0, 0);
+
+  if (night) {
+    for (const wolf of state.wolves) drawWolfRim(ctx, wolf, cam);
+  }
 
   if (night) {
     ctx.save();
